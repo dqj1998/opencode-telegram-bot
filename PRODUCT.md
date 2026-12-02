@@ -27,6 +27,68 @@ No public inbound ports are required for normal usage.
 
 ## Functional Requirements
 
+### AutoCal integration experiment (independent development copy)
+
+- [x] Deploy the explicitly approved independent service with a separate token
+  and LaunchAgent, preserving the original installed Bot/backend. The user
+  confirmed `/status` and `/projects`; all 61 registered projects use separate
+  clones. Gateway preflight leaves unused executors dormant. No new paid model
+  task was used for deployment validation.
+
+- [x] Add an explicit scheduled-service continuation mode with both
+  `deploymentMode: "service"` and `--service-approved`. Its project/session
+  routing uses the same supervised gateway as automatic Calendar work.
+  The bounded M0 mode still requires its consumed one-shot permit.
+  Default startup and the installed Bot remain unchanged; this is not approval
+  to start production polling or point the normal broad-API Bot at the gateway.
+- [x] Add a distinct exact, expiring A9 acceptance permit for an authorized
+  service-mode window: one human continuation of the automatically created
+  original session, durable exclusive admission across duplicates and restart,
+  without resetting the older M0 model-task allowance.
+- [x] Opt-in project-pinned loopback client factory using the existing V2 SDK,
+  with coordinator authentication and no redirect, retry or direct fallback.
+- [x] Stub-transport tests for same-session mapping, immutable routing and
+  rejected or ambiguous delivery; build, lint, type-check and full suite passed.
+- [x] Test the real SDK over the Rust M0 HTTP gateway against a synthetic executor:
+  shared canonical-repository admission, interruption without unlock, response
+  loss without retry and crash-persistent blocking.
+- [ ] Complete stop verification/recovery and the remaining gateway API surface
+  before using it for real automatic and manual execution.
+- [x] Wire explicit trusted supervised M0 continuation: the sibling Rust owner
+  verifies pending-work teardown and real child/group exit, matches durable
+  generation/run/lease evidence, and fails closed on uncertain crash recovery.
+  Normal subprocesses are supported; no adversarial daemon containment claimed.
+- [x] Add a separate opt-in M0 startup with private config, authorized private-chat
+  handling, project selection and durable original-session attachment. The default
+  workflow remains unchanged; no live Telegram instance has been started.
+- [x] Inspect durable repository blocking and adapt successful SDK admission/interrupt
+  acknowledgements without interpreting either as completion or verified stopping.
+- [x] Add authenticated readiness and bounded assistant-history inspection, startup
+  preflight and a private single-instance polling lock. `readOnly: true` disables
+  text; explicit false requires the supervised readiness contract at startup and
+  before submission. Existing-token switch planning
+  is approved, but no live switch or polling has been executed.
+- [x] Limit writable live M0 startup to the exact approved project/session/text
+  and one durable reserved model-task intent; reject other queued text and retain
+  consumption across concurrent updates, response loss and restart.
+- [ ] Integrate the complete normal Bot workflow after the gateway supports its
+  required read/event APIs and verified lifecycle recovery.
+- [x] Verify actual Telegram continuation of the original session, including
+  restart recovery and stopping all owned background work before lock release.
+  The approved bounded M0 window completed and was rolled back; full live
+  Calendar-to-notification-to-installed-Bot A9 remains a separate release gate.
+- [ ] Obtain separate approval before deployment on the 161 Mac or changing
+  the installed Bot's token, configuration or connection.
+
+The constructor alone does not establish repository mutual exclusion. An idle
+session or successful interrupt response is not proof that background work has
+stopped. Unknown execution state must retain the repository block.
+
+AutoCal's approved target is trusted execution under the existing account on
+the dedicated 161 Mac, not OS-enforced project or credential isolation. No new
+macOS accounts are required. This does not relax shared admission, artifact
+validation, session continuation or separate approval for live service changes.
+
 ### OpenCode server management
 
 - Works with OpenCode V1 and OpenCode V2 servers; the API version is set in configuration (`OPENCODE_SERVER_VERSION`, default V1) and a server of the other version is reported in the log

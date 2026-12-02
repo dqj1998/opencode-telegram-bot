@@ -27,6 +27,189 @@ Languages: English (`en`), العربية (`ar`), Deutsch (`de`), Español (`es`
 > - [Boardown](https://github.com/grinev/boardown) — a task board for planning work and tracking tasks in plain Markdown files.
 > - [Stepan](https://github.com/grinev/stepan) — a tool for defining and running repeatable, step-by-step development workflows.
 
+## AutoCal independent service integration
+
+On 2026-12-02 this adapter was deployed to the dedicated Apple Silicon host with
+a **different Telegram Bot token**, private configuration and its own LaunchAgent.
+The existing installed Bot/backend remain unchanged. The user confirmed the new
+Bot's `/status` and `/projects` responses. Project routing covers 61 independent
+clones; the original working directories are not shared with automatic work.
+The scheduler's dormant-project readiness does not launch a backend or a model.
+Normal Bot feature coverage is not implied by this opt-in service.
+
+This independent copy starts from upstream v0.30.1, commit
+`71019d3edfa308dc3b07c9b3a8b4de58306d6172`. The experimental
+[`createAutoCalProjectClient`](./src/opencode/autocal-client.ts) factory uses the
+existing V2 adapter with a project-pinned, authenticated loopback coordinator
+transport. It preserves session IDs, rejects redirects and never retries a
+failed submission or falls back to a direct executor.
+
+The factory is now wired into a **separate, opt-in M0 entrypoint**, not the normal
+Bot startup. The sibling AutoCal project has a limited M0 HTTP gateway, tested with this real SDK
+against a synthetic executor. Shared admission survives interruption, response
+loss and coordinator crashes. The opt-in trusted supervisor can now release only
+its exact generation/run/lease after independent quiescence and owned process
+exit verification; externally managed executors retain blocks. The remaining
+normal Bot API routes are not provided by this separate entrypoint.
+The normal Bot workflow is unchanged.
+
+### Scheduled-service continuation
+
+For the sibling AutoCal M1–M4 service, the same private configuration can opt in
+with `"deploymentMode": "service"`, `"readOnly": false` and **no**
+`submissionPermit`. Start only after separate production authorization:
+
+```sh
+npm run start:autocal-m0 -- --preflight-only /absolute/private/service-bot.json
+# Do not execute until the production token/polling switch is approved:
+npm run start:autocal-m0 -- --service-approved /absolute/private/service-bot.json
+```
+
+Both the configuration mode and startup flag are required; the older
+`--live-test-approved` cannot activate service mode, and its original one-shot
+budget remains consumed. This opt-in adapter supports `/projects ALIAS`,
+`/sessions ORIGINAL_ID`, `/history`, `/status`, `/abort` and text continuation.
+
+A separately authorized, temporary A9 window may additionally set
+`acceptancePermit: { project, session, text, approvalDirectory }` in service
+mode. It is incompatible with the older `submissionPermit`. The distinct A9
+approval must authorize exactly one automatic task plus one human continuation,
+pin the model/nonce/exact prompt, and already contain the matching automatic
+original-session intent. The human intent is exclusively created and fsynced
+before sending; queued unrelated text, duplicates, expiry and restart cannot
+spend another task. The AutoCal gateway enforces the corresponding one-shot
+dispatch too. Ordinary service mode is not inherently limited to two tasks:
+never use an unbounded service configuration for a bounded acceptance window.
+
+The same `acceptancePermit` also supports a separately approved
+`autocal-a9-regression-v1` grant: exactly one `human-context-regression` task,
+zero new events, and byte-hashed references to the original consumed allowance.
+It preserves the original automatic run/session and does not reopen either old
+slot. Both the Bot intent and the native gateway dispatch remain exclusive and
+durable across duplicates or restart.
+Automatic sessions are created by AutoCal and become writable only after shared
+supervisor admission. Unknown stop state cannot be bypassed. The normal Bot's
+full SSE/settings/model-management interface is intentionally not routed to
+the restricted gateway. Ordinary startup and installed files remain unchanged.
+
+Build, lint, type-check and the full test suite passed (3655 passed, 7 skipped)
+with the optional integration enabled:
+
+```sh
+AUTOCAL_M0_BINARY=/absolute/path/to/AutoCal/target/debug/autocal \
+  npm test -- --run tests/opencode/autocal-coordinator.test.ts
+```
+
+Without that variable the integration is skipped; standalone Bot tests do not
+require a Rust build. This copy's locked `@opencode/client` is 2.0.16; the installed
+Bot was observed with 2.4.3, so untested deployed operations are not implied.
+The transport narrowly adapts prompt HTTP 202 to the pinned SDK's HTTP 200
+expectation and empty interrupt HTTP 204 to an empty acknowledgement object.
+It does not fabricate an `interrupted` result. Tests cover both successful
+admission orders, not just SDK rejection when the automatic client wins.
+
+The approved eventual runtime is the 161 Mac. Do not start this copy with the
+installed Bot's real Telegram token, change the installed Bot's configuration
+or switch its connection without separate deployment approval.
+
+### Independent M0 startup (live approval required)
+
+`src/autocal/start.ts` does not load dotenv, existing Bot settings or process
+management. It requires a separate private JSON config and private state directory
+on the unprivileged POSIX test account. The ordinary `npm start` is unchanged.
+Do **not** run the live command until its token and service switch are explicitly
+approved. A separately approved 2026-12-01 switch has finished and restored the
+existing Bot; see [the execution record](../AutoCal/M0_BOT_SWITCH_PLAN.md). Never run two pollers
+with the same token. Use `readOnly: true` for inspection, or explicit
+`readOnly: false` for approved supervised same-session text continuation.
+The latter requires `autocal-m0-supervised-v1` readiness with
+`supervised_continuation: true` both at startup and before every submission.
+An inspection-only gateway cannot enable execution. Writable M0 startup also
+requires the exact one-shot permit described below:
+
+```sh
+npm run build
+npm run start:autocal-m0 -- --preflight-only /absolute/path/to/private-config.json
+npm run start:autocal-m0 -- --live-test-approved /absolute/path/to/private-config.json
+```
+
+Config fields (all required):
+
+```json
+{
+  "coordinatorUrl": "http://127.0.0.1:49375",
+  "coordinatorToken": "<separate coordinator token, at least 32 characters>",
+  "projects": ["demo"],
+  "locale": "zh",
+  "readOnly": true,
+  "botToken": "<privately staged token; minimal local extraction requires explicit approval>",
+  "allowedUserId": 123456789,
+  "stateDirectory": "/absolute/private/test-bot-state"
+}
+```
+
+Use an owned mode-0600 file; the state directory must be owned and mode 0700.
+Only private messages from the configured user/chat are processed. `/projects`
+lists configured aliases; `/projects demo` selects one and clears the attachment.
+`/sessions <existing-ID>` verifies the original session through the gateway
+before persisting it. Selection survives restart in `selection.json`, without
+tokens or prompt text. A corrupt selection refuses startup, not silent reset.
+Plain text is rejected in read-only mode; supervised mode submits to the same
+selected session, subject to its one-shot permit. `/abort` requests interruption, not arbitrary unlock;
+`/status` reads the durable repository block. `/history` shows a bounded
+snapshot of assistant text only, not tool arguments/output or proof of stopping.
+The gateway fetches only the last ten timeline entries, and replies cap history
+at 3000 characters. `/help` explains this restricted mode.
+English and Chinese replies are provided.
+
+Startup verifies each gateway/executor and any persisted original session before
+polling. `--preflight-only` performs these checks without Telegram API calls.
+An exclusive, durable `polling.lock` prevents overlapping independent instances
+using the same state directory; it cannot detect the installed Bot's separate
+poller. A crash leaves that lock in place for manual ownership verification,
+never automatic stale-lock deletion.
+The M0 poller does not use grammY's ordinary `start()`, which deletes webhooks
+and retries network errors. It checks identity and existing webhook state
+without mutation, polls sequentially without retries (including 409), and
+acknowledges only processed update IDs on graceful stop. It never sets commands,
+changes/deletes a webhook or drops pending updates.
+
+This mode has no session creation, live results stream, model switching,
+process control or release command. The sibling coordinator owns the executor,
+permits normal Git/build/test/browser subprocesses, tears down registered local
+MCPs and verifies owned process exit before exact release. Unknown/escaped state
+stays blocked. Its trusted foreground contract is not an adversarial daemon
+containment claim; no no-spawn policy, VM or OpenCode fork is required.
+Stopping the Bot does not prove execution stopped. Tests use synthetic Telegram
+updates and intercepted replies, never Telegram or paid inference. The
+[live execution record](../AutoCal/M0_BOT_SWITCH_PLAN.md) records the approved
+123.780-second switch/restore. No exact matching user task arrived before timeout,
+so no live-model continuation is claimed and slot 3 remains unused. All test
+resources stopped; user confirmation of the restored Bot's `/status` is pending.
+
+For the separately approved single live continuation, add `submissionPermit`
+to the private config and set `readOnly: false`:
+
+```json
+{
+  "submissionPermit": {
+    "project": "demo",
+    "session": "<retained original session ID>",
+    "text": "<exact agreed synthetic task, including its fresh nonce>",
+    "approvalDirectory": "/absolute/private/existing-m0-continuation-budget"
+  }
+}
+```
+
+The existing allowance must authorize the selected model, three additional tasks
+and one reserved Telegram task, with slots 1 and 2 already recorded. The Bot
+accepts only the exact project/session/text match. Before forwarding, it
+exclusively creates and fsyncs `submission-3.json` in that same allowance directory.
+Concurrent updates, restart, response loss or a completed task never rearm it.
+Other queued text is refused without spending the permit. Read-only preflight
+does not consume it; writable preflight validates it but also does not consume it.
+This is a bounded M0 acceptance entrypoint, not unrestricted production chat.
+
 ## Features
 
 - **OpenCode V2 support** — works with the new OpenCode V2 as well as the classic V1; for setup details, see [Old and New OpenCode Versions](#old-and-new-opencode-versions)
