@@ -10,6 +10,9 @@ const en = {
   selected: "Project selected; attach an existing session:",
   attached: "Attached original session:",
   sessionRequired: "Attach an existing session with /sessions <ID>.",
+  sessionNotInProject:
+    "That session belongs to another project or a per-run sandbox. Attach a session created in the selected project's workspace.",
+  sessionNotFound: "No such session in the selected project.",
   readFailed: "Could not verify coordinator/session state. No direct fallback.",
   blocked:
     "Execution blocked or clock needs review. Only verified supervisor lifecycle evidence can release.",
@@ -32,6 +35,9 @@ const zh: typeof en = {
   selected: "已选择项目，请连接原会话：",
   attached: "已连接原会话：",
   sessionRequired: "请用 /sessions <ID> 连接已有会话。",
+  sessionNotInProject:
+    "该会话属于其它项目或运行沙盒，无法挂到当前项目。请连接在所选项目工作区中创建的会话。",
+  sessionNotFound: "所选项目中没有这个会话。",
   readFailed: "无法核对协调器或会话状态，不会直连执行器。",
   blocked: "执行被阻塞或时钟需核对；仅监督器核验生命周期证据后可释放。",
   available: "没有保留的仓库锁；这不证明执行器已就绪。",

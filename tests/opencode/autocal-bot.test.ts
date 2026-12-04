@@ -138,6 +138,33 @@ describe("independent AutoCal M0 Bot", () => {
     },
   );
 
+  it("reports a foreign or sandbox session separately from missing or unreachable state", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+        const request = new Request(input, init);
+        if (request.url.endsWith("/api/session/ses_sandbox")) {
+          return Response.json(
+            { error: "session does not belong to the selected project" },
+            { status: 409 },
+          );
+        }
+        if (request.url.endsWith("/api/session/ses_missing")) {
+          return Response.json({ error: "session not found" }, { status: 404 });
+        }
+        return new Response(null, { status: 502 });
+      }),
+    );
+    const controller = new AutoCalController(options, { project: "demo" }, vi.fn());
+    expect(await controller.handle("/sessions ses_sandbox")).toContain(
+      "another project or a per-run sandbox",
+    );
+    expect(await controller.handle("/sessions ses_missing")).toContain("No such session");
+    expect(await controller.handle("/sessions ses_unreachable")).toContain(
+      "Could not verify coordinator/session state",
+    );
+  });
+
   it.skipIf(process.platform === "win32")(
     "persists selection privately and refuses corrupt recovery/configuration",
     async () => {

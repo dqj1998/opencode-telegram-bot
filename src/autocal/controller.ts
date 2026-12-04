@@ -62,6 +62,23 @@ export class AutoCalController {
     });
   }
 
+  private readFailure(status: number): Parameters<typeof autoCalText>[1] {
+    if (status === 409) return "sessionNotInProject";
+    if (status === 404) return "sessionNotFound";
+    return "readFailed";
+  }
+
+  private async classifySessionFailure(
+    project: string,
+    session: string,
+  ): Promise<Parameters<typeof autoCalText>[1]> {
+    try {
+      return this.readFailure((await this.read(`/api/session/${session}`, project)).status);
+    } catch {
+      return "readFailed";
+    }
+  }
+
   private async verifyReadiness(project: string): Promise<void> {
     const response = await this.read("/autocal/readiness", project);
     if (!response.ok) throw new Error("AutoCal readiness failed");
@@ -120,7 +137,9 @@ export class AutoCalController {
     if (command === "/sessions") {
       if (!/^[a-zA-Z0-9_-]{1,128}$/.test(argument)) return t("sessionRequired");
       const result = await client.session.get({ sessionID: argument });
-      if (result.error || result.data?.id !== argument) return t("readFailed");
+      if (result.error || result.data?.id !== argument) {
+        return t(await this.classifySessionFailure(selected.project, argument));
+      }
       const next = { project: selected.project, session: argument };
       await this.save(next);
       this.selection = next;
@@ -146,7 +165,7 @@ export class AutoCalController {
         `/api/session/${selected.session}/message`,
         selected.project,
       );
-      if (!response.ok) return t("readFailed");
+      if (!response.ok) return t(this.readFailure(response.status));
       const value: unknown = await response.json();
       if (
         typeof value !== "object" ||

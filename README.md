@@ -69,6 +69,9 @@ Both the configuration mode and startup flag are required; the older
 `--live-test-approved` cannot activate service mode, and its original one-shot
 budget remains consumed. This opt-in adapter supports `/projects ALIAS`,
 `/sessions ORIGINAL_ID`, `/history`, `/status`, `/abort` and text continuation.
+The gateway rejects `/sessions` attachment when the session's directory is not
+the selected project's registered directory; a per-run sandbox session gets a
+specific rejection message instead of the generic read failure.
 
 A separately authorized, temporary A9 window may additionally set
 `acceptancePermit: { project, session, text, approvalDirectory }` in service
@@ -152,8 +155,9 @@ Use an owned mode-0600 file; the state directory must be owned and mode 0700.
 Only private messages from the configured user/chat are processed. `/projects`
 lists configured aliases; `/projects demo` selects one and clears the attachment.
 `/sessions <existing-ID>` verifies the original session through the gateway
-before persisting it. Selection survives restart in `selection.json`, without
-tokens or prompt text. A corrupt selection refuses startup, not silent reset.
+before persisting it. The session must belong to the selected project's
+registered directory; a per-run sandbox session is rejected. Selection survives
+restart in `selection.json`, without tokens or prompt text. A corrupt selection refuses startup, not silent reset.
 Plain text is rejected in read-only mode; supervised mode submits to the same
 selected session, subject to its one-shot permit. `/abort` requests interruption, not arbitrary unlock;
 `/status` reads the durable repository block. `/history` shows a bounded
