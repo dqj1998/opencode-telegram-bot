@@ -7,10 +7,11 @@ import { t } from "../../i18n/index.js";
 import { logger } from "../../utils/logger.js";
 import { appendInlineMenuCancelButton, replyWithInlineMenu } from "../menus/inline-menu.js";
 import { buildRecentMenu } from "../menus/recent-selection-menu.js";
+import { recentPickerHold } from "../services/recent-picker-hold.js";
 
 export type RecentPickerDeps = Pick<
   AppContainer,
-  "interactionManager" | "keyboardManager" | "sessionCounts"
+  "interactionManager" | "keyboardManager" | "sessionCounts" | "summaryAggregator"
 >;
 
 function activeRecentMessageId(deps: RecentPickerDeps): number | null {
@@ -78,13 +79,14 @@ export async function openRecentPicker(ctx: Context, deps: RecentPickerDeps): Pr
           reply_markup: keyboard,
         });
         rememberRows(rows, deps, messageId);
+        recentPickerHold.begin(deps.summaryAggregator, messageId);
         return;
       } catch (error) {
         logger.debug("[Recent] Could not refresh the open picker; sending a new one:", error);
       }
     }
 
-    await replyWithInlineMenu(
+    const sentMessageId = await replyWithInlineMenu(
       ctx,
       {
         menuKind: "recent",
@@ -97,7 +99,8 @@ export async function openRecentPicker(ctx: Context, deps: RecentPickerDeps): Pr
       },
       deps,
     );
-    rememberRows(rows, deps);
+    rememberRows(rows, deps, sentMessageId);
+    recentPickerHold.begin(deps.summaryAggregator, sentMessageId);
   } catch (error) {
     logger.error("[Recent] Failed to load sessions:", error);
     await ctx.reply(t("sessions.fetch_error"));
