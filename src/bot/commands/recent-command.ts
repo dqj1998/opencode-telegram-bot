@@ -63,7 +63,6 @@ export async function openRecentPicker(ctx: Context, deps: RecentPickerDeps): Pr
     if (!rows.length) {
       deps.sessionCounts.recordRows(rows);
       deps.keyboardManager.updateSessionCounts(deps.sessionCounts.getCounts());
-      void deps.keyboardManager.sendSessionCountsUpdate(ctx.chat?.id);
       await ctx.reply(t("recent.empty"));
       return;
     }
@@ -79,7 +78,6 @@ export async function openRecentPicker(ctx: Context, deps: RecentPickerDeps): Pr
           reply_markup: keyboard,
         });
         rememberRows(rows, deps, messageId);
-        void deps.keyboardManager.sendSessionCountsUpdate(ctx.chat.id);
         return;
       } catch (error) {
         logger.debug("[Recent] Could not refresh the open picker; sending a new one:", error);
@@ -100,7 +98,6 @@ export async function openRecentPicker(ctx: Context, deps: RecentPickerDeps): Pr
       deps,
     );
     rememberRows(rows, deps);
-    void deps.keyboardManager.sendSessionCountsUpdate(ctx.chat?.id);
   } catch (error) {
     logger.error("[Recent] Failed to load sessions:", error);
     await ctx.reply(t("sessions.fetch_error"));

@@ -294,28 +294,14 @@ describe("bot/keyboards/main-reply-keyboard", () => {
     expect(sendMessage).toHaveBeenCalledTimes(1);
   });
 
-  it("sends a silent keyboard update only when the session summary changes", async () => {
+  it("puts the current session summary in the next keyboard", () => {
     const manager = new KeyboardManager();
-    const sendMessage = vi.fn().mockResolvedValue({ message_id: 1 });
-    manager.initialize({ sendMessage } as unknown as Api, 42);
-    const counts = { running: 2, idle: 5, permission: 1, question: 0, unread: 0 };
+    manager.initialize({ sendMessage: vi.fn() } as unknown as Api, 42);
+    manager.updateSessionCounts({ running: 2, idle: 5, permission: 1, question: 0, unread: 0 });
 
-    manager.updateSessionCounts(counts);
-    await manager.sendSessionCountsUpdate(42);
-
-    expect(sendMessage).toHaveBeenCalledExactlyOnceWith(
-      42,
-      "🗂 ⏳2 ○5 🔐1 ❓0",
-      {
-        reply_markup: expect.objectContaining({
-          keyboard: expect.arrayContaining([[{ text: "🗂 ⏳2 ○5 🔐1 ❓0" }]]),
-        }),
-        disable_notification: true,
-      },
+    expect(manager.getKeyboard()?.keyboard).toEqual(
+      expect.arrayContaining([[{ text: "🗂 ⏳2 ○5 🔐1 ❓0" }]]),
     );
-
-    await manager.sendSessionCountsUpdate(42);
-    expect(sendMessage).toHaveBeenCalledTimes(1);
   });
 
   it("creates custom agent keyboard and remove payload", () => {
