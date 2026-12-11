@@ -12,6 +12,8 @@ import type { GoalManager } from "../../app/managers/goal-manager.js";
 import { getGoalButtonLabels } from "./goal-button.js";
 import { getDashboardSelection } from "./dashboard-button.js";
 import type { SessionInfo } from "../../app/types/session.js";
+import type { SessionStatusCounts } from "../../app/managers/session-counts-manager.js";
+import { formatSessionSummaryButtonLabel } from "./session-summary-button.js";
 import {
   getTelegramRetryAfterMs,
   isUnsentTelegramNetworkError,
@@ -61,6 +63,8 @@ export class KeyboardManager {
   private startupNotice: StartupNotice = { kind: "idle" };
   private observedOpenCodeStatus: (OpenCodeConnectionStatus & { silent: boolean }) | null = null;
   private lastOpenCodeConnection: OpenCodeConnection | null = null;
+  private sessionCounts: SessionStatusCounts | null = null;
+  private lastSentSessionSummaryLabel: string | null = null;
 
   /**
    * Initialize the keyboard manager with Telegram API and chat ID
@@ -68,6 +72,9 @@ export class KeyboardManager {
    */
   public initialize(api: Api, chatId: number): void {
     this.api = api;
+    if (this.chatId !== chatId) {
+      this.lastSentSessionSummaryLabel = null;
+    }
     this.chatId = chatId;
 
     // Initialize state from settings/config on first call
@@ -158,6 +165,39 @@ export class KeyboardManager {
     return this.state?.contextInfo ?? null;
   }
 
+  /** Store the latest status counts; the next keyboard build renders them. */
+  public updateSessionCounts(counts: SessionStatusCounts | null): void {
+    this.sessionCounts = counts ? { ...counts } : null;
+  }
+
+  /**
+   * Send a silent keyboard update when the summary label changed. Reply
+   * keyboards cannot be edited in place, so a changed label needs a message.
+   */
+  public sendSessionCountsUpdate(chatId?: number): Promise<void> {
+    if (!this.sessionCounts || !this.api) {
+      return Promise.resolve();
+    }
+
+    const label = formatSessionSummaryButtonLabel(this.sessionCounts);
+    if (label === this.lastSentSessionSummaryLabel) {
+      return Promise.resolve();
+    }
+
+    const targetChatId = chatId ?? this.chatId;
+    if (targetChatId === null) {
+      return Promise.resolve();
+    }
+
+    this.lastSentSessionSummaryLabel = label;
+    return this.enqueueKeyboardTask(chatId, async (api, resolvedChatId) => {
+      await api.sendMessage(resolvedChatId, label, {
+        reply_markup: this.buildKeyboard(),
+        disable_notification: true,
+      });
+    });
+  }
+
   /**
    * Build keyboard with current state
    */
@@ -174,6 +214,7 @@ export class KeyboardManager {
       this.state.variantName,
       getQueuedPromptButtonLabels(),
       this.getGoalLabels(),
+      this.sessionCounts,
     );
   }
 

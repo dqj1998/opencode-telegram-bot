@@ -43,6 +43,7 @@ describe("bot/keyboards/main-reply-keyboard", () => {
     expect(buttonTextAt(keyboard, 1, 1)).toBe("📊 0");
     expect(buttonTextAt(keyboard, 2, 0)).toBe("🧠 openrouter\nopenai/gpt-4o");
     expect(buttonTextAt(keyboard, 2, 1)).toBe("💡 Default");
+    expect(buttonTextAt(keyboard, 3, 0)).toBe("🗂");
     expect(keyboard.resize_keyboard).toBe(true);
     expect(keyboard.is_persistent).toBe(true);
   });
@@ -75,7 +76,7 @@ describe("bot/keyboards/main-reply-keyboard", () => {
       [],
     );
 
-    expect(keyboard.keyboard.filter((row) => row.length > 0).map((row) => row.length)).toEqual([1, 2, 2]);
+    expect(keyboard.keyboard.filter((row) => row.length > 0).map((row) => row.length)).toEqual([1, 2, 2, 1]);
   });
 
   it("puts queued prompt rows above the fixed grid", () => {
@@ -94,6 +95,7 @@ describe("bot/keyboards/main-reply-keyboard", () => {
     expect(buttonTextAt(keyboard, 3, 1)).toBe("📊 0");
     expect(buttonTextAt(keyboard, 4, 0)).toBe("🧠 openrouter\nopenai/gpt-4o");
     expect(buttonTextAt(keyboard, 4, 1)).toBe("💡 Default");
+    expect(buttonTextAt(keyboard, 5, 0)).toBe("🗂");
   });
 
   it("places the two goal buttons below waiting messages and above the fixed grid", () => {
@@ -103,6 +105,7 @@ describe("bot/keyboards/main-reply-keyboard", () => {
     expect(buttonTextAt(keyboard, 0, 0)).toBe("queued 1");
     expect(buttonTextAt(keyboard, 3, 0)).toBe("📋 [No project] No session");
     expect(buttonTextAt(keyboard, 4, 0)).toBe("🛠️ Build Agent");
+    expect(buttonTextAt(keyboard, 6, 0)).toBe("🗂");
   });
 
   it("shortens the project without splitting an emoji and keeps the full session title", () => {
@@ -288,6 +291,30 @@ describe("bot/keyboards/main-reply-keyboard", () => {
     sending.resolve();
     await Promise.all([update, notice]);
 
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends a silent keyboard update only when the session summary changes", async () => {
+    const manager = new KeyboardManager();
+    const sendMessage = vi.fn().mockResolvedValue({ message_id: 1 });
+    manager.initialize({ sendMessage } as unknown as Api, 42);
+    const counts = { running: 2, idle: 5, permission: 1, question: 0, unread: 0 };
+
+    manager.updateSessionCounts(counts);
+    await manager.sendSessionCountsUpdate(42);
+
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith(
+      42,
+      "🗂 ⏳2 ○5 🔐1 ❓0",
+      {
+        reply_markup: expect.objectContaining({
+          keyboard: expect.arrayContaining([[{ text: "🗂 ⏳2 ○5 🔐1 ❓0" }]]),
+        }),
+        disable_notification: true,
+      },
+    );
+
+    await manager.sendSessionCountsUpdate(42);
     expect(sendMessage).toHaveBeenCalledTimes(1);
   });
 

@@ -66,6 +66,7 @@ export type EventSubscriptionServiceDeps = Pick<
   | "questionManager"
   | "renameManager"
   | "scheduledTaskRuntime"
+  | "sessionCounts"
   | "sessionMetricsManager"
   | "summaryAggregator"
 > & Partial<Pick<AppContainer, "manualCompaction">>;
@@ -106,6 +107,7 @@ class EventSubscriptionService implements BotEventSubscriptionService {
   };
   private readonly runtime: SessionRuntimeState;
   private subscriptionDirectory?: string;
+  private countsUpdateTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly deps: EventSubscriptionServiceDeps) {
     this.runtime = new SessionRuntimeState({
@@ -129,9 +131,36 @@ class EventSubscriptionService implements BotEventSubscriptionService {
   setTelegramContext(bot: Bot<Context> | null, chatId: number | null): void {
     this.botInstance = bot;
     this.chatIdInstance = chatId;
+    this.deps.keyboardManager.updateSessionCounts(this.deps.sessionCounts.getCounts());
+  }
+
+  private scheduleSessionCountsUpdate(): void {
+    if (this.countsUpdateTimer) {
+      return;
+    }
+
+    this.countsUpdateTimer = setTimeout(() => {
+      this.countsUpdateTimer = null;
+      const counts = this.deps.sessionCounts.getCounts();
+      if (!counts) {
+        return;
+      }
+
+      this.deps.keyboardManager.updateSessionCounts(counts);
+      if (this.chatIdInstance !== null) {
+        void this.deps.keyboardManager.sendSessionCountsUpdate(this.chatIdInstance);
+      }
+    }, 1000);
+    this.countsUpdateTimer.unref?.();
   }
 
   clearRuntimeState = (reason: string): void => {
+    if (this.countsUpdateTimer) {
+      clearTimeout(this.countsUpdateTimer);
+      this.countsUpdateTimer = null;
+    }
+    this.deps.sessionCounts.reset();
+    this.deps.keyboardManager.updateSessionCounts(null);
     this.deps.backgroundSessionTracker.clear();
     this.runtime.reset(reason);
     this.deps.assistantRunState.clearAll(reason);
@@ -216,6 +245,7 @@ class EventSubscriptionService implements BotEventSubscriptionService {
         isForegroundSession: policy.isForegroundSession,
         onLiveToolActivity: (sessionId, callId) => runtime.noteMinimalWork(sessionId, { callId }),
         onSelectedTitleChanged: (previous, title) => this.publishTitle(previous, title),
+        onSessionCountsChanged: () => this.scheduleSessionCountsUpdate(),
       }),
       (info) => this.restoreAfterReconnect(info),
     ).catch((err) => {
